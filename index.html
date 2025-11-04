@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pelada de Vôlei - Organizador</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+        .tab-active {
+            border-bottom: 3px solid #3b82f6;
+            color: #3b82f6;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-in {
+            animation: slideIn 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+
+        // Componente Principal
+        function VolleyApp() {
+            // Estados principais
+            const [activeTab, setActiveTab] = useState('home');
+            const [peladas, setPeladas] = useState([]);
+            const [currentPelada, setCurrentPelada] = useState(null);
+            const [players, setPlayers] = useState([]);
+            const [gameState, setGameState] = useState(null);
+
+            // Carregar dados do LocalStorage
+            useEffect(() => {
+                const savedPeladas = localStorage.getItem('peladas');
+                const savedPlayers = localStorage.getItem('players');
+                
+                if (savedPeladas) setPeladas(JSON.parse(savedPeladas));
+                if (savedPlayers) setPlayers(JSON.parse(savedPlayers));
+            }, []);
+
+            // Salvar dados no LocalStorage
+            useEffect(() => {
+                localStorage.setItem('peladas', JSON.stringify(peladas));
+            }, [peladas]);
+
+            useEffect(() => {
+                localStorage.setItem('players', JSON.stringify(players));
+            }, [players]);
+
+            // Renderizar tela ativa
+            const renderActiveTab = () => {
+                switch(activeTab) {
+                    case 'home':
+                        return <HomeScreen 
+                            peladas={peladas} 
+                            onSelectPelada={setCurrentPelada}
+                            onNavigate={setActiveTab}
+                        />;
+                    case 'peladas':
+                        return <PeladasManager 
+                            peladas={peladas} 
+                            setPeladas={setPeladas}
+                            players={players}
+                        />;
+                    case 'players':
+                        return <PlayersManager 
+                            players={players} 
+                            setPlayers={setPlayers}
+                        />;
+                    case 'game':
+                        return <GameScreen 
+                            pelada={currentPelada}
+                            players={players}
+                            onBack={() => setActiveTab('home')}
+                        />;
+                    case 'stats':
+                        return <StatsScreen 
+                            peladas={peladas}
+                            players={players}
+                        />;
+                    default:
+                        return <HomeScreen />;
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-50 pb-20">
+                    {/* Header */}
+                    <header className="bg-blue-600 text-white p-4 shadow-lg">
+                        <h1 className="text-2xl font-bold flex items-center gap-2">
+                            🏐 Pelada de Vôlei
+                        </h1>
+                    </header>
+
+                    {/* Conteúdo */}
+                    <main className="p-4">
+                        {renderActiveTab()}
+                    </main>
+
+                    {/* Bottom Navigation */}
+                    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex justify-around p-2 shadow-lg">
+                        <NavButton 
+                            icon="🏠" 
+                            label="Início" 
+                            active={activeTab === 'home'}
+                            onClick={() => setActiveTab('home')}
+                        />
+                        <NavButton 
+                            icon="📅" 
+                            label="Peladas" 
+                            active={activeTab === 'peladas'}
+                            onClick={() => setActiveTab('peladas')}
+                        />
+                        <NavButton 
+                            icon="👥" 
+                            label="Jogadores" 
+                            active={activeTab === 'players'}
+                            onClick={() => setActiveTab('players')}
+                        />
+                        <NavButton 
+                            icon="📊" 
+                            label="Estatísticas" 
+                            active={activeTab === 'stats'}
+                            onClick={() => setActiveTab('stats')}
+                        />
+                    </nav>
+                </div>
+            );
+        }
+
+        // Componente de botão de navegação
+        function NavButton({ icon, label, active, onClick }) {
+            return (
+                <button
+                    onClick={onClick}
+                    className={`flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-all ${
+                        active ? 'text-blue-600 bg-blue-50' : 'text-gray-600'
+                    }`}
+                >
+                    <span className="text-xl">{icon}</span>
+                    <span className="text-xs font-medium">{label}</span>
+                </button>
+            );
+        }
+
+        // Tela Inicial
+        function HomeScreen({ peladas, onSelectPelada, onNavigate }) {
+            const proximasPeladas = peladas
+                .filter(p => new Date(p.date) >= new Date())
+                .sort((a, b) => new Date(a.date) - new Date(b.date))
+                .slice(0, 3);
+
+            return (
+                <div className="space-y-6 animate-slide-in">
+                    <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl p-6 text-white shadow-lg">
+                        <h2 className="text-2xl font-bold mb-2">Bem-vindo!</h2>
+                        <p className="opacity-90">Organize suas peladas de vôlei com facilidade</p>
+                    </div>
+
+                    {proximasPeladas.length > 0 ? (
+                        <>
+                            <div>
+                                <h3 className="text-lg font-bold mb-3 flex items-center gap-2">
+                                    🔥 Próximas Peladas
+                                </h3>
+                                <div className="space-y-3">
+                                    {proximasPeladas.map(pelada => (
+                                        <PeladaCard 
+                                            key={pelada.id} 
+                                            pelada={pelada}
+                                            onClick={() => {
+                                                onSelectPelada(pelada);
+                                                onNavigate('game');
+                                            }}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="text-center py-12">
+                            <div className="text-6xl mb-4">🏐</div>
+                            <h3 className="text-xl font-bold text-gray-700 mb-2">
+                                Nenhuma pelada agendada
+                            </h3>
+                            <p className="text-gray-500 mb-4">
+                                Crie sua primeira pelada para começar!
+                            </p>
+                            <button
+                                onClick={() => onNavigate('peladas')}
+                                className="bg-blue-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                            >
+                                Criar Pelada
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Quick Actions */}
+                    <div className="grid grid-cols-2 gap-3">
+                        <QuickActionCard
+                            icon="📅"
+                            title="Gerenciar Peladas"
+                            onClick={() => onNavigate('peladas')}
+                        />
+                        <QuickActionCard
+                            icon="👥"
+                            title="Ver Jogadores"
+                            onClick={() => onNavigate('players')}
+                        />
+                    </div>
+                </div>
+            );
+        }
+
+        function PeladaCard({ pelada, onClick }) {
+            const date = new Date(pelada.date);
+            const confirmedPlayers = pelada.players?.filter(p => p.confirmed).length || 0;
+            
+            return (
+                <div
+                    onClick={onClick}
+                    className="bg-white rounded-lg p-4 shadow-md border border-gray-200 hover:shadow-lg transition-shadow cursor-pointer"
+                >
+                    <div className="flex justify-between items-start mb-2">
+                        <div>
+                            <h4 className="font-bold text-lg">{pelada.location}</h4>
+                            <p className="text-sm text-gray-600">
+                                {date.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                            </p>
+                            <p className="text-sm text-gray-600">
+                                {pelada.time}
+                            </p>
+                        </div>
+                        <div className="text-right">
+                            <div className="text-lg font-bold text-blue-600">
+                                R$ {pelada.price?.toFixed(2)}
+                            </div>
+                            <div className="text-xs text-gray-500">por pessoa</div>
+                        </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-4 text-sm">
+                        <span className="flex items-center gap-1">
+                            <span>👥</span>
+                            <span className="font-medium">{confirmedPlayers}/{pelada.maxPlayers || 12}</span>
+                        </span>
+                        <span className="flex items-center gap-1">
+                            <span>⏱️</span>
+                            <span>{pelada.pointsPerSet || 25} pts/set</span>
+                        </span>
+                    </div>
+                </div>
+            );
+        }
+
+        function QuickActionCard({ icon, title, onClick }) {
+            return (
+                <button
+                    onClick={onClick}
+                    className="bg-white rounded-lg p-4 shadow-md border border-gray-200 hover:shadow-lg transition-shadow text-left"
+                >
+                    <div className="text-3xl mb-2">{icon}</div>
+                    <div className="font-medium text-gray-700">{title}</div>
+                </button>
+            );
+        }
+
+        // Gerenciador de Peladas
+        function PeladasManager({ peladas, setPeladas, players }) {
+            const [showForm, setShowForm] = useState(false);
+            const [editingPelada, setEditingPelada] = useState(null);
+
+            const handleSave = (pelada) => {
+                if (editingPelada) {
+                    setPeladas(peladas.map(p => p.id === pelada.id ? pelada : p));
+                } else {
+                    setPeladas([...peladas, { ...pelada, id: Date.now() }]);
+                }
+                setShowForm(false);
+                setEditingPelada(null);
+            };
+
+            const handleDelete = (id) => {
+                if (confirm('Tem certeza que deseja excluir esta pelada?')) {
+                    setPeladas(peladas.filter(p => p.id !== id));
+                }
+            };
+
+            const handleEdit = (pelada) => {
+                setEditingPelada(pelada);
+                setShowForm(true);
+            };
+
+            if (showForm) {
+                return (
+                    <PeladaForm
+                        pelada={editingPelada}
+                        players={players}
+                        onSave={handleSave}
+                        onCancel={() => {
+                            setShowForm(false);
+                            setEditingPelada(null);
+                        }}
+                    />
+                );
+            }
+
+            return (
+                <div className="space-y-4 animate-slide-in">
+                    <div className="flex justify-between items-center">
+                        <h2 className="text-xl font-bold">Minhas Peladas</h2>
+                        <button
+                            onClick={() => setShowForm(true)}
+                            className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center gap-2"
+                        >
+                            <span>➕</span> Nova Pelada
+                        </button>
+                    </div>
+
+                    {peladas.length === 0 ? (
+                        <div className="text-center py-12 bg-white rounded-lg">
+                            <div className="text-5xl mb-4">📅</div>
+                            <p className="text-gray-500">Nenhuma pelada cadastrada ainda</p>
+                        </div>
+                    ) : (
+                        <div className="space-y-3">
+                            {peladas
+                                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                                .map(pelada => (
+                                    <PeladaListItem
+                                        key={pelada.id}
+                                        pelada={pelada}
+                                        onEdit={handleEdit}
+                                        onDelete={handleDelete}
+                                    />
+                                ))}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function PeladaListItem({ pelada, onEdit, onDelete }) {
+            const date = new Date(pelada.date);
+            const isPast = date < new Date();
+            const confirmedPlayers = pelada.players?.filter(p => p.confirmed).length || 0;
+
+            return (
+                <div className={`bg-white rounded-lg p-4 shadow-md border ${isPast ? 'border-gray-300 opacity-75' : 'border-gray-200'}`}>
+                    <div className="flex justify-between items-start mb-3">
+                        <div className="flex-1">
+                            <h3 className="font-bold text-lg flex items-center gap-2">
+                                {pelada.location}
+                                {isPast && <span className="text-xs bg-gray-200 px-2 py-1 rounded">Finalizada</span>}
+                            </h3>
+                            <p className="text-sm text-gray-600">
+                                {date.toLocaleDateString('pt-BR')} às {pelada.time}
+                            </p>
+                        </div>
+                        <div className="flex gap-2">
+                            <button
+                                onClick={() => onEdit(pelada)}
+                                className="text-blue-600 hover:bg-blue-50 p-2 rounded"
+                            >
+                                ✏️
+                            </button>
+                            <button
+                                onClick={() => onDelete(pelada.id)}
+                                className="text-red-600 hover:bg-red-50 p-2 rounded"
+                            >
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                            <span className="text-gray-500">Valor:</span>
+                            <span className="ml-2 font-medium">R$ {pelada.price?.toFixed(2)}</span>
+                        </div>
+                        <div>
+                            <span className="text-gray-500">Jogadores:</span>
+                            <span className="ml-2 font-medium">{confirmedPlayers}/{pelada.maxPlayers || 12}</span>
+                        </div>
+                        <div>
+                            <span className="text-gray-500">Pontos/Set:</span>
+                            <span className="ml-2 font-medium">{pelada.pointsPerSet || 25}</span>
+                        </div>
+                        <div>
+                            <span className="text-gray-500">Status:</span>
+                            <span className={`ml-2 font-medium ${isPast ? 'text-gray-500' : 'text-green-600'}`}>
+                                {isPast ? 'Finalizada' : 'Ativa'}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Formulário de Pelada
+        function PeladaForm({ pelada, players, onSave, onCancel }) {
+            const [formData, setFormData] = useState({
+                location: pelada?.location || '',
+                date: pelada?.date || '',
+                time: pelada?.time || '',
+                price: pelada?.price || 0,
+                maxPlayers: pelada?.maxPlayers || 12,
+                pointsPerSet: pelada?.pointsPerSet || 25,
+                deadlineHours: pelada?.deadlineHours || 24,
+                players: pelada?.players || [],
+                description: pelada?.description || ''
+            });
+
+            const [selectedPlayers, setSelectedPlayers] = useState(
+                pelada?.players?.map(p => p.id) || []
+            );
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onSave({
+                    ...formData,
+                    id: pelada?.id,
+                    players: selectedPlayers.map(id => ({
+                        id,
+                        name: players.find(p => p.id === id)?.name,
+                        confirmed: false,
+                        paid: false
+                    }))
+                });
+            };
+
+            const togglePlayer = (playerId) => {
+                setSelectedPlayers(prev =>
+                    prev.includes(playerId)
+                        ? prev.filter(id => id !== playerId)
+                        : [...prev, playerId]
+                );
+            };
+
+            return (
+                <div className="animate-slide-in">
+                    <div className="flex items-center gap-3 mb-4">
+                        <button onClick={onCancel} className="text-gray-600 hover:text-gray-800">
+                            ← Voltar
+                        </button>
+                        <h2 className="text-xl font-bold">
+                            {pelada ? 'Editar Pelada' : 'Nova Pelada'}
+                        </h2>
+                    </div>
+
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                        <div className="bg-white rounded-lg p-4 shadow-md space-y-4">
+                            <h3 className="font-bold text-gray-700">Informações Básicas</h3>
+                            
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Local
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={formData.location}
+                                    onChange={(e) => setFormData({...formData, location: e.target.value})}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    placeholder="Ex: Quadra do Clube ABC"
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Data
+                                    </label>
+                                    <input
+                                        type="date"
+                                        required
+                                        value={formData.date}
+                                        onChange={(e) => setFormData({...formData, date: e.target.value})}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Horário
+                                    </label>
+                                    <input
+                                        type="time"
+                                        required
+                                        value={formData.time}
+                                        onChange={(e) => setFormData({...formData, time: e.target.value})}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Descrição (opcional)
+                                </label>
+                                <textarea
+                                    value={formData.description}
+                                    onChange={(e) => setFormData({...formData, description: e.target.value})}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    rows="3"
+                                    placeholder="Informações adicionais sobre a pelada..."
+                                />
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg p-4 shadow-md space-y-4">
+                            <h3 className="font-bold text-gray-700">Configurações</h3>
+                            
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Valor (R$)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        required
+                                        min="0"
+                                        step="0.01"
+                                        value={formData.price}
+                                        onChange={(e) => setFormData({...formData, price: parseFloat(e.target.value)})}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Máx. Jogadores
+                                    </label>
+                                    <input
+                                        type="number"
+                                        required
+                                        min="4"
+                                        value={formData.maxPlayers}
+                                        onChange={(e) => setFormData({...formData, maxPlayers: parseInt(e.target.value)})}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Pontos por Set
+                                    </label>
+                                    <input
+                                        type="number"
+                                        required
+                                        min="15"
+                                        value={formData.pointsPerSet}
+                                        onChange={(e) => setFormData({...formData, pointsPerSet: parseInt(e.target.value)})}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Prazo Confirmação (h)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        required
+                                        min="1"
+                                        value={formData.deadlineHours}
+                                        onChange={(e) => setFormData({...formData, deadlineHours: parseInt(e.target.value)})}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg p-4 shadow-md space-y-4">
+                            <h3 className="font-bold text-gray-700">
+                                Jogadores Convidados ({selectedPlayers.length})
+                            </h3>
+                            
+                            {players.length === 0 ? (
+                                <p className="text-sm text-gray-500">
+                                    Cadastre jogadores primeiro na aba "Jogadores"
+                                </p>
+                            ) : (
+                                <div className="space-y-2 max-h-64 overflow-y-auto">
+                                    {players.map(player => (
+                                        <label
+                                            key={player.id}
+                                            className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded cursor-pointer"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedPlayers.includes(player.id)}
+                                                onChange={() => togglePlayer(player.id)}
+                                                className="w-5 h-5 text-blue-600 rounded"
+                                            />
+                                            <div className="flex-1">
+                                                <div className="font-medium">{player.name}</div>
+                                                <div className="text-xs text-gray-500">
+                                                    Nível: {player.skillLevel || 'Não definido'}
+                                                </div>
+                                            </div>
+                                        </label>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex gap-3">
+                            <button
+                                type="button"
+                                onClick={onCancel}
+                                className="flex-1 px-4 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="submit"
+                                className="flex-1 px-4 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                            >
+                                {pelada ? 'Salvar' : 'Criar Pelada'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            );
+        }
+
+        // Gerenciador de Jogadores
+        function PlayersManager({ players, setPlayers }) {
+            const [showForm, setShowForm] = useState(false);
+            const [editingPlayer, setEditingPlayer] = useState(null);
+
+            const handleSave = (player) => {
+                if (editingPlayer) {
+                    setPlayers(players.map(p => p.id === player.id ? player : p));
+                } else {
+                    setPlayers([...players, { ...player, id: Date.now(), stats: { gamesPlayed: 0, wins: 0 } }]);
+                }
+                setShowForm(false);
+                setEditingPlayer(null);
+            };
+
+            const handleDelete = (id) => {
+                if (confirm('Tem certeza que deseja excluir este jogador?')) {
+                    setPlayers(players.filter(p => p.id !== id));
+                }
+            };
+
+            const handleEdit = (player) => {
+                setEditingPlayer(player);
+                setShowForm(true);
+            };
+
+            if (showForm) {
+                return (
+                    <PlayerForm
+                        player={editingPlayer}
+                        onSave={handleSave}
+                        onCancel={() => {
+                            setShowForm(false);
+                            setEditingPlayer(null);
+                        }}
+                    />
+                );
+            }
+
+            return (
+                <div className="space-y-4 animate-slide-in">
+                    <div className="flex justify-between items-center">
+                        <h2 className="text-xl font-bold">Jogadores</h2>
+                        <button
+                            onClick={() => setShowForm(true)}
+                            className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors flex items-center gap-2"
+                        >
+                            <span>➕</span> Novo Jogador
+                        </button>
+                    </div>
+
+                    {players.length === 0 ? (
+                        <div className="text-center py-12 bg-white rounded-lg">
+                            <div className="text-5xl mb-4">👥</div>
+                            <p className="text-gray-500">Nenhum jogador cadastrado ainda</p>
+                        </div>
+                    ) : (
+                        <div className="grid gap-3">
+                            {players.map(player => (
+                                <PlayerCard
+                                    key={player.id}
+                                    player={player}
+                                    onEdit={handleEdit}
+                                    onDelete={handleDelete}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function PlayerCard({ player, onEdit, onDelete }) {
+            const winRate = player.stats?.gamesPlayed > 0 
+                ? ((player.stats.wins / player.stats.gamesPlayed) * 100).toFixed(0)
+                : 0;
+
+            return (
+                <div className="bg-white rounded-lg p-4 shadow-md border border-gray-200">
+                    <div className="flex justify-between items-start mb-2">
+                        <div className="flex-1">
+                            <h3 className="font-bold text-lg">{player.name}</h3>
+                            <p className="text-sm text-gray-600">{player.phone}</p>
+                        </div>
+                        <div className="flex gap-2">
+                            <button
+                                onClick={() => onEdit(player)}
+                                className="text-blue-600 hover:bg-blue-50 p-2 rounded"
+                            >
+                                ✏️
+                            </button>
+                            <button
+                                onClick={() => onDelete(player.id)}
+                                className="text-red-600 hover:bg-red-50 p-2 rounded"
+                            >
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 text-sm">
+                        <div className="flex items-center gap-1">
+                            <span>🎯</span>
+                            <span className="font-medium">Nível: {player.skillLevel || 'N/A'}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <span>🏆</span>
+                            <span className="font-medium">{winRate}% vitórias</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <span>📊</span>
+                            <span className="font-medium">{player.stats?.gamesPlayed || 0} jogos</span>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function PlayerForm({ player, onSave, onCancel }) {
+            const [formData, setFormData] = useState({
+                name: player?.name || '',
+                phone: player?.phone || '',
+                email: player?.email || '',
+                skillLevel: player?.skillLevel || 'intermediario',
+                position: player?.position || 'pontas',
+                stats: player?.stats || { gamesPlayed: 0, wins: 0 }
+            });
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onSave({ ...formData, id: player?.id });
+            };
+
+            return (
+                <div className="animate-slide-in">
+                    <div className="flex items-center gap-3 mb-4">
+                        <button onClick={onCancel} className="text-gray-600 hover:text-gray-800">
+                            ← Voltar
+                        </button>
+                        <h2 className="text-xl font-bold">
+                            {player ? 'Editar Jogador' : 'Novo Jogador'}
+                        </h2>
+                    </div>
+
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                        <div className="bg-white rounded-lg p-4 shadow-md space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Nome Completo *
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={formData.name}
+                                    onChange={(e) => setFormData({...formData, name: e.target.value})}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    placeholder="Ex: João Silva"
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Telefone
+                                    </label>
+                                    <input
+                                        type="tel"
+                                        value={formData.phone}
+                                        onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                        placeholder="(11) 99999-9999"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Email
+                                    </label>
+                                    <input
+                                        type="email"
+                                        value={formData.email}
+                                        onChange={(e) => setFormData({...formData, email: e.target.value})}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                        placeholder="email@exemplo.com"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Nível de Habilidade
+                                    </label>
+                                    <select
+                                        value={formData.skillLevel}
+                                        onChange={(e) => setFormData({...formData, skillLevel: e.target.value})}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    >
+                                        <option value="iniciante">Iniciante</option>
+                                        <option value="intermediario">Intermediário</option>
+                                        <option value="avancado">Avançado</option>
+                                        <option value="profissional">Profissional</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Posição Preferida
+                                    </label>
+                                    <select
+                                        value={formData.position}
+                                        onChange={(e) => setFormData({...formData, position: e.target.value})}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    >
+                                        <option value="pontas">Pontas</option>
+                                        <option value="meio">Meio de Rede</option>
+                                        <option value="oposto">Oposto</option>
+                                        <option value="levantador">Levantador</option>
+                                        <option value="libero">Líbero</option>
+                                        <option value="qualquer">Qualquer</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-3">
+                            <button
+                                type="button"
+                                onClick={onCancel}
+                                className="flex-1 px-4 py-3 border border-gray-300 rounded-lg font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                                Cancelar
+                            </button>
+                            <button
+                                type="submit"
+                                className="flex-1 px-4 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                            >
+                                {player ? 'Salvar' : 'Adicionar Jogador'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            );
+        }
+
+        // Tela do Jogo
+        function GameScreen({ pelada, players, onBack }) {
+            const [activeGameTab, setActiveGameTab] = useState('confirmacao');
+            const [peladaState, setPeladaState] = useState(pelada);
+            const [gameStarted, setGameStarted] = useState(false);
+            const [teams, setTeams] = useState({ teamA: [], teamB: [] });
+            const [scores, setScores] = useState({ teamA: 0, teamB: 0 });
+            const [setsWon, setSetsWon] = useState({ teamA: 0, teamB: 0 });
+            const [currentSet, setCurrentSet] = useState(1);
+            const [rotationQueue, setRotationQueue] = useState([]);
+
+            const confirmedPlayers = peladaState.players?.filter(p => p.confirmed) || [];
+            const waitingList = peladaState.players?.filter(p => !p.confirmed && confirmedPlayers.length >= (pelada.maxPlayers || 12)) || [];
+
+            const handleConfirmation = (playerId, confirmed) => {
+                const updatedPlayers = peladaState.players.map(p =>
+                    p.id === playerId ? { ...p, confirmed } : p
+                );
+                setPeladaState({ ...peladaState, players: updatedPlayers });
+            };
+
+            const handlePayment = (playerId, paid) => {
+                const updatedPlayers = peladaState.players.map(p =>
+                    p.id === playerId ? { ...p, paid } : p
+                );
+                setPeladaState({ ...peladaState, players: updatedPlayers });
+            };
+
+            const startGame = () => {
+                const confirmed = confirmedPlayers.slice(0, 12);
+                const generatedTeams = generateBalancedTeams(confirmed, players);
+                setTeams(generatedTeams);
+                setRotationQueue(confirmed.slice(12));
+                setGameStarted(true);
+                setActiveGameTab('jogo');
+            };
+
+            const generateBalancedTeams = (confirmedPlayers, allPlayers) => {
+                const playersWithSkill = confirmedPlayers.map(cp => {
+                    const fullPlayer = allPlayers.find(p => p.id === cp.id);
+                    const skillValue = {
+                        'iniciante': 1,
+                        'intermediario': 2,
+                        'avancado': 3,
+                        'profissional': 4
+                    }[fullPlayer?.skillLevel || 'intermediario'] || 2;
+                    
+                    return { ...cp, skillValue };
+                }).sort((a, b) => b.skillValue - a.skillValue);
+
+                const teamA = [];
+                const teamB = [];
+                let sumA = 0;
+                let sumB = 0;
+
+                playersWithSkill.forEach(player => {
+                    if (sumA <= sumB) {
+                        teamA.push(player);
+                        sumA += player.skillValue;
+                    } else {
+                        teamB.push(player);
+                        sumB += player.skillValue;
+                    }
+                });
+
+                return { teamA: teamA.slice(0, 6), teamB: teamB.slice(0, 6) };
+            };
+
+            const addPoint = (team) => {
+                const newScores = { ...scores, [team]: scores[team] + 1 };
+                setScores(newScores);
+
+                const pointsToWin = pelada.pointsPerSet || 25;
+                if (newScores[team] >= pointsToWin && newScores[team] - newScores[team === 'teamA' ? 'teamB' : 'teamA'] >= 2) {
+                    handleSetWin(team);
+                }
+            };
+
+            const handleSetWin = (winner) => {
+                const newSetsWon = { ...setsWon, [winner]: setsWon[winner] + 1 };
+                setSetsWon(newSetsWon);
+                
+                if (newSetsWon[winner] >= 2) {
+                    alert(`Time ${winner === 'teamA' ? 'A' : 'B'} venceu o jogo!`);
+                    setGameStarted(false);
+                    setActiveGameTab('rateio');
+                } else {
+                    setScores({ teamA: 0, teamB: 0 });
+                    setCurrentSet(currentSet + 1);
+                    performRotation();
+                }
+            };
+
+            const performRotation = () => {
+                if (rotationQueue.length === 0) return;
+
+                const newQueue = [...rotationQueue];
+                const entering = newQueue.shift();
+                
+                const allPlaying = [...teams.teamA, ...teams.teamB];
+                const leaving = allPlaying[Math.floor(Math.random() * allPlaying.length)];
+                
+                newQueue.push(leaving);
+
+                const isTeamA = teams.teamA.includes(leaving);
+                const newTeams = {
+                    teamA: isTeamA 
+                        ? [...teams.teamA.filter(p => p.id !== leaving.id), entering]
+                        : teams.teamA,
+                    teamB: !isTeamA 
+                        ? [...teams.teamB.filter(p => p.id !== leaving.id), entering]
+                        : teams.teamB
+                };
+
+                setTeams(newTeams);
+                setRotationQueue(newQueue);
+            };
+
+            return (
+                <div className="space-y-4 animate-slide-in">
+                    <div className="flex items-center gap-3">
+                        <button onClick={onBack} className="text-gray-600 hover:text-gray-800">
+                            ← Voltar
+                        </button>
+                        <div className="flex-1">
+                            <h2 className="text-xl font-bold">{pelada.location}</h2>
+                            <p className="text-sm text-gray-600">
+                                {new Date(pelada.date).toLocaleDateString('pt-BR')} às {pelada.time}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Tabs */}
+                    <div className="flex gap-2 overflow-x-auto pb-2">
+                        <TabButton
+                            active={activeGameTab === 'confirmacao'}
+                            onClick={() => setActiveGameTab('confirmacao')}
+                            label="Confirmação"
+                            count={confirmedPlayers.length}
+                        />
+                        <TabButton
+                            active={activeGameTab === 'jogo'}
+                            onClick={() => setActiveGameTab('jogo')}
+                            label="Jogo"
+                            disabled={!gameStarted}
+                        />
+                        <TabButton
+                            active={activeGameTab === 'rateio'}
+                            onClick={() => setActiveGameTab('rateio')}
+                            label="Rateio"
+                        />
+                    </div>
+
+                    {/* Conteúdo das Tabs */}
+                    {activeGameTab === 'confirmacao' && (
+                        <ConfirmationTab
+                            pelada={peladaState}
+                            confirmedPlayers={confirmedPlayers}
+                            waitingList={waitingList}
+                            onConfirm={handleConfirmation}
+                            onStartGame={startGame}
+                        />
+                    )}
+
+                    {activeGameTab === 'jogo' && gameStarted && (
+                        <GameTab
+                            teams={teams}
+                            scores={scores}
+                            setsWon={setsWon}
+                            currentSet={currentSet}
+                            rotationQueue={rotationQueue}
+                            pointsPerSet={pelada.pointsPerSet || 25}
+                            onAddPoint={addPoint}
+                        />
+                    )}
+
+                    {activeGameTab === 'rateio' && (
+                        <RateioTab
+                            pelada={peladaState}
+                            confirmedPlayers={confirmedPlayers}
+                            onPayment={handlePayment}
+                        />
+                    )}
+                </div>
+            );
+        }
+
+        function TabButton({ active, onClick, label, count, disabled }) {
+            return (
+                <button
+                    onClick={onClick}
+                    disabled={disabled}
+                    className={`px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors ${
+                        active
+                            ? 'bg-blue-600 text-white'
+                            : disabled
+                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                            : 'bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                >
+                    {label} {count !== undefined && `(${count})`}
+                </button>
+            );
+        }
+
+        function ConfirmationTab({ pelada, confirmedPlayers, waitingList, onConfirm, onStartGame }) {
+            return (
+                <div className="space-y-4">
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="flex justify-between items-center mb-2">
+                            <span className="font-medium">Jogadores Confirmados</span>
+                            <span className="text-2xl font-bold text-blue-600">
+                                {confirmedPlayers.length}/{pelada.maxPlayers || 12}
+                            </span>
+                        </div>
+                        <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div
+                                className="bg-blue-600 h-2 rounded-full transition-all"
+                                style={{ width: `${(confirmedPlayers.length / (pelada.maxPlayers || 12)) * 100}%` }}
+                            />
+                        </div>
+                    </div>
+
+                    {confirmedPlayers.length >= 12 && (
+                        <button
+                            onClick={onStartGame}
+                            className="w-full bg-green-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-green-700 transition-colors"
+                        >
+                            🏐 Iniciar Jogo
+                        </button>
+                    )}
+
+                    <div className="bg-white rounded-lg p-4 shadow-md">
+                        <h3 className="font-bold mb-3">Lista de Jogadores</h3>
+                        <div className="space-y-2">
+                            {pelada.players?.map(player => (
+                                <div key={player.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                    <span className="font-medium">{player.name}</span>
+                                    <button
+                                        onClick={() => onConfirm(player.id, !player.confirmed)}
+                                        className={`px-4 py-1 rounded-full text-sm font-medium ${
+                                            player.confirmed
+                                                ? 'bg-green-100 text-green-700'
+                                                : 'bg-gray-200 text-gray-600 hover:bg-gray-300'
+                                        }`}
+                                    >
+                                        {player.confirmed ? '✓ Confirmado' : 'Confirmar'}
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {waitingList.length > 0 && (
+                        <div className="bg-white rounded-lg p-4 shadow-md">
+                            <h3 className="font-bold mb-3 text-orange-600">
+                                Lista de Espera ({waitingList.length})
+                            </h3>
+                            <div className="space-y-2">
+                                {waitingList.map((player, idx) => (
+                                    <div key={player.id} className="flex items-center gap-3 p-2 bg-orange-50 rounded">
+                                        <span className="text-sm font-bold text-orange-600">#{idx + 1}</span>
+                                        <span>{player.name}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function GameTab({ teams, scores, setsWon, currentSet, rotationQueue, pointsPerSet, onAddPoint }) {
+            return (
+                <div className="space-y-4">
+                    {/* Placar de Sets */}
+                    <div className="bg-white rounded-lg p-4 shadow-md text-center">
+                        <div className="text-sm text-gray-600 mb-2">Sets Vencidos</div>
+                        <div className="flex justify-center items-center gap-8 text-3xl font-bold">
+                            <div className="text-blue-600">{setsWon.teamA}</div>
+                            <div className="text-gray-400">-</div>
+                            <div className="text-red-600">{setsWon.teamB}</div>
+                        </div>
+                        <div className="text-xs text-gray-500 mt-2">Set {currentSet}</div>
+                    </div>
+
+                    {/* Placar Atual */}
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="bg-blue-50 border-2 border-blue-300 rounded-lg p-6 text-center">
+                            <div className="text-sm font-medium text-gray-600 mb-2">Time A</div>
+                            <div className="text-6xl font-bold text-blue-600 mb-4">{scores.teamA}</div>
+                            <button
+                                onClick={() => onAddPoint('teamA')}
+                                className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 transition-colors"
+                            >
+                                + Ponto
+                            </button>
+                        </div>
+
+                        <div className="bg-red-50 border-2 border-red-300 rounded-lg p-6 text-center">
+                            <div className="text-sm font-medium text-gray-600 mb-2">Time B</div>
+                            <div className="text-6xl font-bold text-red-600 mb-4">{scores.teamB}</div>
+                            <button
+                                onClick={() => onAddPoint('teamB')}
+                                className="w-full bg-red-600 text-white py-3 rounded-lg font-bold hover:bg-red-700 transition-colors"
+                            >
+                                + Ponto
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Times em Quadra */}
+                    <div className="grid grid-cols-2 gap-4">
+                        <TeamCard team="A" players={teams.teamA} color="blue" />
+                        <TeamCard team="B" players={teams.teamB} color="red" />
+                    </div>
+
+                    {/* Fila de Rotação */}
+                    {rotationQueue.length > 0 && (
+                        <div className="bg-white rounded-lg p-4 shadow-md">
+                            <h3 className="font-bold mb-3">Fila de Rotação ({rotationQueue.length})</h3>
+                            <div className="space-y-2">
+                                {rotationQueue.map((player, idx) => (
+                                    <div key={player.id} className="flex items-center gap-3 p-2 bg-gray-50 rounded">
+                                        <span className="text-sm font-bold text-gray-500">#{idx + 1}</span>
+                                        <span>{player.name}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function TeamCard({ team, players, color }) {
+            const colorClasses = {
+                blue: 'bg-blue-50 border-blue-200',
+                red: 'bg-red-50 border-red-200'
+            };
+
+            return (
+                <div className={`${colorClasses[color]} border rounded-lg p-4`}>
+                    <h3 className="font-bold mb-3">Time {team}</h3>
+                    <div className="space-y-2">
+                        {players.map(player => (
+                            <div key={player.id} className="text-sm bg-white p-2 rounded">
+                                {player.name}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        function RateioTab({ pelada, confirmedPlayers, onPayment }) {
+            const totalValue = pelada.price * confirmedPlayers.length;
+            const paidCount = confirmedPlayers.filter(p => p.paid).length;
+            const totalPaid = paidCount * pelada.price;
+            const remaining = totalValue - totalPaid;
+
+            return (
+                <div className="space-y-4">
+                    {/* Resumo Financeiro */}
+                    <div className="bg-gradient-to-r from-green-500 to-green-600 rounded-lg p-6 text-white shadow-lg">
+                        <h3 className="text-lg font-bold mb-4">Resumo Financeiro</h3>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <div className="text-sm opacity-90">Total Esperado</div>
+                                <div className="text-2xl font-bold">R$ {totalValue.toFixed(2)}</div>
+                            </div>
+                            <div>
+                                <div className="text-sm opacity-90">Total Recebido</div>
+                                <div className="text-2xl font-bold">R$ {totalPaid.toFixed(2)}</div>
+                            </div>
+                            <div>
+                                <div className="text-sm opacity-90">Faltam Pagar</div>
+                                <div className="text-2xl font-bold">{confirmedPlayers.length - paidCount}</div>
+                            </div>
+                            <div>
+                                <div className="text-sm opacity-90">A Receber</div>
+                                <div className="text-2xl font-bold">R$ {remaining.toFixed(2)}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Lista de Pagamentos */}
+                    <div className="bg-white rounded-lg p-4 shadow-md">
+                        <h3 className="font-bold mb-3">Controle de Pagamentos</h3>
+                        <div className="space-y-2">
+                            {confirmedPlayers.map(player => (
+                                <div key={player.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                    <div>
+                                        <div className="font-medium">{player.name}</div>
+                                        <div className="text-sm text-gray-600">R$ {pelada.price.toFixed(2)}</div>
+                                    </div>
+                                    <button
+                                        onClick={() => onPayment(player.id, !player.paid)}
+                                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                                            player.paid
+                                                ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                                                : 'bg-red-100 text-red-700 hover:bg-red-200'
+                                        }`}
+                                    >
+                                        {player.paid ? '✓ Pago' : '✗ Pendente'}
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {remaining > 0 && (
+                        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                            <div className="flex items-center gap-2 text-yellow-800">
+                                <span className="text-xl">⚠️</span>
+                                <span className="font-medium">
+                                    Ainda faltam R$ {remaining.toFixed(2)} a receber
+                                </span>
+                            </div>
+                        </div>
+                    )}
+
+                    {remaining === 0 && (
+                        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                            <div className="flex items-center gap-2 text-green-800">
+                                <span className="text-xl">✓</span>
+                                <span className="font-medium">
+                                    Todos os pagamentos foram realizados!
+                                </span>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        // Tela de Estatísticas
+        function StatsScreen({ peladas, players }) {
+            const stats = calculateStats(peladas, players);
+
+            return (
+                <div className="space-y-4 animate-slide-in">
+                    <h2 className="text-xl font-bold">Estatísticas Gerais</h2>
+
+                    <div className="grid grid-cols-2 gap-3">
+                        <StatCard
+                            icon="📅"
+                            label="Total de Peladas"
+                            value={peladas.length}
+                        />
+                        <StatCard
+                            icon="👥"
+                            label="Total de Jogadores"
+                            value={players.length}
+                        />
+                        <StatCard
+                            icon="💰"
+                            label="Receita Total"
+                            value={`R$ ${stats.totalRevenue.toFixed(2)}`}
+                        />
+                        <StatCard
+                            icon="🏆"
+                            label="Jogos Realizados"
+                            value={stats.completedGames}
+                        />
+                    </div>
+
+                    <div className="bg-white rounded-lg p-4 shadow-md">
+                        <h3 className="font-bold mb-3">🏆 Ranking de Jogadores</h3>
+                        {players.length === 0 ? (
+                            <p className="text-gray-500 text-center py-4">Sem dados ainda</p>
+                        ) : (
+                            <div className="space-y-2">
+                                {players
+                                    .sort((a, b) => (b.stats?.gamesPlayed || 0) - (a.stats?.gamesPlayed || 0))
+                                    .slice(0, 10)
+                                    .map((player, idx) => (
+                                        <div key={player.id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                                            <div className="flex items-center gap-3">
+                                                <span className={`text-sm font-bold ${
+                                                    idx === 0 ? 'text-yellow-500' : 
+                                                    idx === 1 ? 'text-gray-400' :
+                                                    idx === 2 ? 'text-orange-600' : 'text-gray-600'
+                                                }`}>
+                                                    {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
+                                                </span>
+                                                <span className="font-medium">{player.name}</span>
+                                            </div>
+                                            <div className="text-sm text-gray-600">
+                                                {player.stats?.gamesPlayed || 0} jogos
+                                            </div>
+                                        </div>
+                                    ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="bg-white rounded-lg p-4 shadow-md">
+                        <h3 className="font-bold mb-3">📊 Frequência Recente</h3>
+                        <div className="space-y-2">
+                            {peladas
+                                .filter(p => new Date(p.date) < new Date())
+                                .slice(-5)
+                                .reverse()
+                                .map(pelada => {
+                                    const confirmedCount = pelada.players?.filter(p => p.confirmed).length || 0;
+                                    return (
+                                        <div key={pelada.id} className="p-3 bg-gray-50 rounded">
+                                            <div className="flex justify-between items-center mb-1">
+                                                <span className="font-medium">{pelada.location}</span>
+                                                <span className="text-sm text-gray-600">
+                                                    {new Date(pelada.date).toLocaleDateString('pt-BR')}
+                                                </span>
+                                            </div>
+                                            <div className="text-sm text-gray-600">
+                                                {confirmedCount} jogadores presentes
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function StatCard({ icon, label, value }) {
+            return (
+                <div className="bg-white rounded-lg p-4 shadow-md">
+                    <div className="text-2xl mb-2">{icon}</div>
+                    <div className="text-sm text-gray-600 mb-1">{label}</div>
+                    <div className="text-xl font-bold">{value}</div>
+                </div>
+            );
+        }
+
+        function calculateStats(peladas, players) {
+            const completedGames = peladas.filter(p => new Date(p.date) < new Date()).length;
+            const totalRevenue = peladas.reduce((sum, pelada) => {
+                const confirmedCount = pelada.players?.filter(p => p.confirmed && p.paid).length || 0;
+                return sum + (confirmedCount * (pelada.price || 0));
+            }, 0);
+
+            return {
+                completedGames,
+                totalRevenue
+            };
+        }
+
+        // Renderizar aplicação
+        ReactDOM.render(<VolleyApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
